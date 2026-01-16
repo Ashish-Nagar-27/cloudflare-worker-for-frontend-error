@@ -1,13 +1,24 @@
 export default {
     async fetch(request, env) {
         // -----------------------------
-        // CORS HEADERS
+        // ALLOWED ORIGINS
         // -----------------------------
-        const corsHeaders = {
-            "Access-Control-Allow-Origin": "*", // change to your domain later if needed
-            "Access-Control-Allow-Methods": "POST, OPTIONS",
-            "Access-Control-Allow-Headers": "Content-Type",
-        };
+        const allowedOrigins = [
+            "http://localhost:5174",
+            "http://localhost:5173",
+            "http://localhost:5175",
+            "https://app.trackocity.io",
+            "https://stagging.trackocity.io",
+        ];
+
+        const origin = request.headers.get("Origin");
+        const corsHeaders = allowedOrigins.includes(origin)
+            ? {
+                "Access-Control-Allow-Origin": origin,
+                "Access-Control-Allow-Methods": "POST, OPTIONS",
+                "Access-Control-Allow-Headers": "Content-Type",
+            }
+            : {};
 
         // -----------------------------
         // HANDLE PREFLIGHT
@@ -39,9 +50,6 @@ export default {
         }
 
         try {
-            // -----------------------------
-            // PARSE BODY
-            // -----------------------------
             const {
                 workspaceId,
                 type = "Unknown Error",
@@ -51,9 +59,6 @@ export default {
                 time = new Date().toISOString(),
             } = await request.json();
 
-            // -----------------------------
-            // SLACK PAYLOAD
-            // -----------------------------
             const payload = {
                 text: `🚨 *${workspaceId}* : *${type} Error Report*`,
                 attachments: [
@@ -68,14 +73,9 @@ export default {
                 ],
             };
 
-            // -----------------------------
-            // SEND TO SLACK
-            // -----------------------------
             const slackResponse = await fetch(env.SLACK_WEBHOOK_URL, {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
             });
 
@@ -85,9 +85,6 @@ export default {
                 throw new Error(`Slack rejected request: ${slackText}`);
             }
 
-            // -----------------------------
-            // SUCCESS RESPONSE
-            // -----------------------------
             return new Response(
                 JSON.stringify({ status: "success" }),
                 {
@@ -99,13 +96,10 @@ export default {
                 }
             );
         } catch (err) {
-            // -----------------------------
-            // ERROR RESPONSE
-            // -----------------------------
             return new Response(
                 JSON.stringify({
                     status: "error",
-                    message: err.message || "Internal Server Error",
+                    message: err.message,
                 }),
                 {
                     status: 500,
